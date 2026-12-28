@@ -11,7 +11,6 @@ A lightweight, single-file interactive map of the **60 Hz** Philippine electrici
 - **Fuel Mix Filters & Shareable URL State** — filter the map by Coal, Natural Gas, Geothermal, Hydro, Solar, Wind, Biomass, Oil, or Battery (`?fuel=<source>#view=<zoom>/<lat>/<lng>`), with live Clean Share % and carbon intensity (`gCO₂/kWh`).
 - **NGCP-Style Reserve & Alert Indicator** — tracks system and per-grid demand, available capacity, reserve margins, and Normal / Yellow / Red alert status across Luzon, Visayas, and Mindanao.
 - **24-Hour Replay Scrubber** — scrub across a full day in Philippine Time (PHT) or press `Space` to watch midday solar surges, sunset ramps, and evening peaks.
-- **Editorial Light & Dark Mode** — crisp newsroom light aesthetic by default with a one-click Light/Dark basemap toggle (`L`).
 
 ## Data Transparency
 
