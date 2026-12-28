@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Philippine Grid Live — How the 60 Hz Archipelago Electricity Grid Operates Right Now</title>
+  <meta name="description" content="Interactive map of the Philippine electricity grid across Luzon, Visayas, and Mindanao: live weather-driven renewables, calibrated generation mix, 60 Hz heartbeat, HVDC undersea links, and 24-hour replay." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171f'/%3E%3Cpath d='M18 5L9 18h6l-1 9 9-13h-6l1-9z' fill='%23facc15'/%3E%3C/svg%3E" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:title" content="Philippine Grid Live — 60 Hz Archipelago Electricity Map" />
+  <meta property="og:description" content="Explore how power is generated and flows across Luzon, Visayas, and Mindanao right now — coal, gas, geothermal, hydro, solar, wind, and undersea HVDC links." />
+  <meta property="og:type" content="website" />
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Interactive Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --bg-page: #f4f2ec;
+      --bg-surface: rgba(252, 251, 248, 0.94);
+      --bg-surface-solid: #fcfbf8;
+      --bg-subtle: #efece3;
+      --bg-hover: #e8e4d9;
+      --border-hairline: #dcd7ca;
+      --border-strong: #c4beae;
+      --ink-primary: #14171f;
+      --ink-secondary: #4e5664;
+      --ink-muted: #767e8c;
+      --shadow-card: 0 6px 24px rgba(20, 23, 31, 0.08), 0 1px 3px rgba(20, 23, 31, 0.05);
+      --shadow-modal: 0 24px 64px rgba(15, 18, 26, 0.22);
+      --accent-editorial: #1a4d7c;
+      --status-normal-bg: #e7f5ee;
+      --status-normal-ink: #11663c;
+      --status-yellow-bg: #fef4dc;
+      --status-yellow-ink: #945d00;
+      --status-red-bg: #fde8e8;
+      --status-red-ink: #a61c1c;
+      --map-ocean: #e9eef2;
+
+      /* Editorial High-Contrast Fuel Palette */
+      --fuel-coal: #475569;
+      --fuel-gas: #d97706;
+      --fuel-geothermal: #c2410c;
+      --fuel-hydro: #0284c7;
+      --fuel-solar: #eab308;
+      --fuel-wind: #0d9488;
+      --fuel-biomass: #4d7c0f;
+      --fuel-oil: #7c3aed;
+      --fuel-bess: #2563eb;
+      --hvdc-color: #0f172a;
+    }
+
+    html.theme-dark {
+      --bg-page: #0e1117;
+      --bg-surface: rgba(18, 22, 30, 0.90);
+      --bg-surface-solid: #12161e;
+      --bg-subtle: #1c222e;
+      --bg-hover: #252d3c;
+      --border-hairline: #283142;
+      --border-strong: #39455c;
+      --ink-primary: #f1f3f7;
+      --ink-secondary: #a8b2c4;
+      --ink-muted: #727d91;
+      --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.72);
+      --accent-editorial: #60a5fa;
+      --status-normal-bg: rgba(16, 185, 129, 0.16);
+      --status-normal-ink: #34d399;
+      --status-yellow-bg: rgba(245, 158, 11, 0.18);
+      --status-yellow-ink: #fbbf24;
+      --status-red-bg: rgba(239, 68, 68, 0.2);
+      --status-red-ink: #f87171;
+      --map-ocean: #0b0f16;
+
+      --fuel-coal: #94a3b8;
+      --fuel-gas: #f59e0b;
+      --fuel-geothermal: #fb7185;
+      --fuel-hydro: #38bdf8;
+      --fuel-solar: #facc15;
+      --fuel-wind: #2dd4bf;
+      --fuel-biomass: #84cc16;
+      --fuel-oil: #a78bfa;
+      --fuel-bess: #60a5fa;
+      --hvdc-color: #e2e8f0;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-serif { font-family: 'Newsreader', Georgia, serif; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+    /* Fullscreen Map Container */
+    #map-wrapper {
+      position: fixed;
+      inset: 54px 0 0 0;
+      background: var(--map-ocean);
+      z-index: 1;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: var(--map-ocean);
+    }
+
+    #flow-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 410;
+    }
+
+    /* Customize Leaflet Attribution & Controls */
+    .leaflet-control-attribution {
+      background: var(--bg-surface) !important;
+      color: var(--ink-muted) !important;
+      font-size: 10px !important;
+      border-top-left-radius: 6px;
+      backdrop-filter: blur(8px);
+    }
+    .leaflet-control-attribution a { color: var(--ink-secondary) !important; }
+    .leaflet-control-zoom { display: none; }
+
+    /* Top Editorial Masthead */
+    header.masthead {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      background: var(--bg-surface-solid);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 600;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .brand-title h1 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .brand-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border-hairline);
+    }
+
+    .heartbeat-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+      flex-shrink: 0;
+    }
+    .live-dot.is-replay {
+      background: #d97706;
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+    }
+
+    .freq-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--ink-primary);
+    }
+
+    .freq-wave {
+      width: 28px;
+      height: 14px;
+      display: block;
+    }
+
+    /* Region Segmented Control */
+    .region-tabs {
+      display: flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .region-tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .region-tab:hover {
+      color: var(--ink-primary);
+    }
+
+    .region-tab.active {
+      background: var(--bg-surface-solid);
+      color: var(--ink-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Right Header Utilities */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .alert-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .alert-badge.normal {
+      background: var(--status-normal-bg);
+      color: var(--status-normal-ink);
+    }
+    .alert-badge.yellow {
+      background: var(--status-yellow-bg);
+      color: var(--status-yellow-ink);
+    }
+    .alert-badge.red {
+      background: var(--status-red-bg);
+      color: var(--status-red-ink);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface-solid);
+      color: var(--ink-secondary);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      border-color: var(--border-strong);
+    }
+    .icon-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    /* Left Floating Editorial Sidebar */
+    aside.grid-panel {
+      position: fixed;
+      top: 64px;
+      left: 16px;
+      width: 320px;
+      max-height: calc(100vh - 138px);
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 500;
+      transition: transform 0.22s ease;
+    }
+
+    .panel-scroll {
+      overflow-y: auto;
+      padding: 12px 14px 10px;
+      scrollbar-width: thin;
+    }
+
+    .panel-kicker {
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      white-space: nowrap;
+      gap: 6px;
+    }
+
+    .demand-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .demand-figure {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 30px;
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+    .demand-figure span.unit {
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-left: 3px;
+    }
+
+    .demand-meta {
+      text-align: right;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      line-height: 1.3;
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 7px 0 8px;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      margin: 6px 0 9px;
+    }
+
+    .kpi-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .kpi-label {
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+    .kpi-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    /* 24h Sparkline */
+    .sparkline-box {
+      margin-bottom: 9px;
+    }
+    .sparkline-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+    .sparkline-svg {
+      width: 100%;
+      height: 42px;
+      display: block;
+    }
+
+    /* Fuel Mix Rows */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .section-head h2 {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+    }
+    .reset-filter-link {
+      font-size: 11px;
+      color: var(--accent-editorial);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      padding: 0;
+    }
+    .reset-filter-link:hover { text-decoration: underline; }
+
+    .fuel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      margin-bottom: 9px;
+    }
+
+    .fuel-row {
+      display: grid;
+      grid-template-columns: 9px 80px 1fr 56px 34px;
+      align-items: center;
+      gap: 6px;
+      padding: 3.5px 6px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      color: var(--ink-primary);
+      transition: background 0.14s, opacity 0.14s, border-color 0.14s;
+    }
+    .fuel-row:hover {
+      background: var(--bg-subtle);
+    }
+    .fuel-row.active {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+    .fuel-row.dimmed {
+      opacity: 0.42;
+    }
+
+    .fuel-swatch {
+      display: block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .fuel-name {
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fuel-bar-track {
+      display: block;
+      width: 100%;
+      height: 5px;
+      background: var(--bg-hover);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .fuel-bar-fill {
+      display: block;
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+    .fuel-mw {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-align: right;
+      color: var(--ink-primary);
+    }
+    .fuel-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      text-align: right;
+      color: var(--ink-muted);
+    }
+
+    /* HVDC Interconnectors Section */
+    .hvdc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hairline);
+      margin-bottom: 4px;
+    }
+
+    .hvdc-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .hvdc-item:hover { background: var(--bg-hover); }
+
+    .hvdc-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .hvdc-sub {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+    .hvdc-flow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: right;
+      color: var(--ink-primary);
+    }
+
+    /* Weather Footer Strip */
+    .weather-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-hairline);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+    .weather-strip strong {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    /* Map Layer & Zoom Toolbar (Top Right) */
+    .map-toolbar {
+      position: fixed;
+      top: 68px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 500;
+      align-items: flex-end;
+    }
+
+    .layer-pills {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 4px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .layer-pill {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .layer-pill.active {
+      background: var(--ink-primary);
+      color: var(--bg-surface-solid);
+    }
+
+    .zoom-stack {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+    .zoom-btn {
+      width: 32px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      color: var(--ink-primary);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .zoom-btn + .zoom-btn { border-top: 1px solid var(--border-hairline); }
+    .zoom-btn:hover { background: var(--bg-subtle); }
+
+    /* Plant Detail Floating Card */
+    .plant-card {
+      position: fixed;
+      top: 204px;
+      right: 16px;
+      width: 300px;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      z-index: 520;
+      display: none;
+      animation: cardSlideIn 0.18s ease-out;
+    }
+    .plant-card.visible { display: block; }
+
+    @keyframes cardSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .plant-card-accent {
+      height: 4px;
+      width: 100%;
+    }
+    .plant-card-body {
+      padding: 14px 16px 15px;
+    }
+    .plant-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .plant-card-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--ink-primary);
+    }
+    .close-card-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .close-card-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+    .plant-subtitle {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-bottom: 12px;
+    }
+    .plant-output-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .plant-mw-big {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .plant-cap {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+    .plant-bar {
+      height: 6px;
+      background: var(--bg-subtle);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .plant-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+    }
+    .plant-people {
+      font-size: 12px;
+      color: var(--ink-primary);
+      background: var(--bg-subtle);
+      padding: 7px 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .plant-facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 11.5px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-hairline);
+      margin-bottom: 8px;
+    }
+    .plant-facts dt {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+    .plant-facts dd {
+      font-weight: 500;
+      color: var(--ink-primary);
+      margin-top: 1px;
+    }
+    .plant-note {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    /* Hover Tooltip */
+    #map-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 7px 10px;
+      box-shadow: var(--shadow-card);
+      font-size: 11.5px;
+      z-index: 650;
+      display: none;
+      max-width: 230px;
+    }
+
+    /* Bottom Floating 24-Hour Replay Scrubber */
+    .replay-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, calc(100vw - 32px));
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 510;
+    }
+
+    .play-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-solid);
+      color: var(--ink-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .play-btn:hover { background: var(--bg-subtle); }
+
+    .scrubber-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .scrubber-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+
+    input[type="range"]#time-scrubber {
+      width: 100%;
+      accent-color: var(--accent-editorial);
+      cursor: pointer;
+      height: 4px;
+    }
+
+    .live-reset-btn {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .live-reset-btn.is-live {
+      background: var(--status-normal-bg);
+      color: var(--status-normal-ink);
+      border-color: transparent;
+    }
+
+    /* About / Methodology Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 16, 24, 0.52);
+      backdrop-filter: blur(4px);
+      z-index: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-dialog {
+      width: min(600px, 100%);
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--bg-surface-solid);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      box-shadow: var(--shadow-modal);
+      padding: 24px 26px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+    .modal-dialog p {
+      color: var(--ink-secondary);
+      margin-bottom: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .method-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 16px;
+      font-size: 12px;
+    }
+    .method-table th, .method-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .method-table th {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+    .tier-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .tier-live { background: var(--status-normal-bg); color: var(--status-normal-ink); }
+    .tier-base { background: var(--bg-subtle); color: var(--ink-primary); }
+    .tier-model { background: var(--status-yellow-bg); color: var(--status-yellow-ink); }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: var(--ink-primary);
+      color: var(--bg-surface-solid);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 900;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Mobile Panel Toggle */
+    .mobile-toggle-btn {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      .brand-divider, .heartbeat-chip .freq-wave { display: none; }
+      .alert-badge .alert-detail { display: none; }
+      .icon-btn .btn-label { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      header.masthead {
+        padding: 0 10px;
+        gap: 6px;
+      }
+      .brand-title h1 { font-size: 17px; }
+      .region-tabs { display: none; }
+      .mobile-toggle-btn { display: inline-flex; }
+      aside.grid-panel {
+        left: 10px;
+        right: 10px;
+        width: auto;
+        top: 64px;
+        max-height: 62vh;
+        transform: translateY(-130%);
+      }
+      aside.grid-panel.mobile-open {
+        transform: translateY(0);
+      }
+      .plant-card {
+        left: 10px;
+        right: 10px;
+        top: auto;
+        bottom: 82px;
+        width: auto;
+      }
+      .map-toolbar { top: 64px; right: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Editorial Masthead -->
+  <header class="masthead">
+    <div class="brand-group">
+      <div class="brand-title" id="brand-reset" title="Reset view to full Philippines">
+        <h1>Philippine Grid Live</h1>
+      </div>
+      <div class="brand-divider"></div>
+      <div class="heartbeat-chip" title="Nominal Philippine AC grid frequency (60 Hz)">
+        <span class="live-dot" id="live-dot"></span>
+        <span class="freq-value" id="freq-readout">60.000 Hz</span>
+        <svg class="freq-wave" viewBox="0 0 36 14" aria-hidden="true">
+          <path id="freq-wave-path" d="M0 7 Q4.5 1 9 7 T18 7 T27 7 T36 7" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.65" />
+        </svg>
+        <span class="font-mono" id="clock-readout" style="font-size:11.5px;color:var(--ink-muted);">--:-- PHT</span>
+      </div>
+    </div>
+
+    <nav class="region-tabs" aria-label="Philippine Grid Regions" id="region-tabs">
+      <button class="region-tab active" data-region="all">All PH</button>
+      <button class="region-tab" data-region="luzon">Luzon</button>
+      <button class="region-tab" data-region="visayas">Visayas</button>
+      <button class="region-tab" data-region="mindanao">Mindanao</button>
+    </nav>
+
+    <div class="header-actions">
+      <div class="alert-badge normal" id="alert-badge" title="NGCP-style reserve adequacy indicator">
+        <span id="alert-label">Normal</span>
+        <span class="alert-detail font-mono" id="alert-margin" style="font-weight:500;">+30%</span>
+      </div>
+      <button class="icon-btn mobile-toggle-btn" id="mobile-panel-btn" aria-label="Toggle data panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button class="icon-btn" id="share-btn" title="Copy shareable link with current map view and fuel filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span class="btn-label">Share</span>
+      </button>
+      <button class="icon-btn" id="theme-btn" title="Switch Light / Dark map theme (L)">
+        <svg id="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+      <button class="icon-btn" id="about-btn" title="Data sources & methodology">
+        <span class="btn-label">About</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Fullscreen Interactive Map + Animated Flow Canvas -->
+  <main id="map-wrapper">
+    <div id="map" role="application" aria-label="Interactive Philippine Electricity Grid Map"></div>
+    <canvas id="flow-canvas"></canvas>
+  </main>
+
+  <!-- Left Editorial Data Panel -->
+  <aside class="grid-panel" id="grid-panel">
+    <div class="panel-scroll">
+      <div class="panel-kicker">
+        <span id="panel-region-title">Philippines · 3 Interconnected Grids</span>
+        <span id="panel-mode-tag" class="font-mono">LIVE EST.</span>
+      </div>
+
+      <div class="demand-hero">
+        <div class="demand-figure">
+          <span id="demand-gw">13.42</span><span class="unit">GW</span>
+        </div>
+        <div class="demand-meta">
+          <div>Avail. <strong class="font-mono" id="avail-gw">20.9 GW</strong></div>
+          <div>Reserve <strong class="font-mono" id="reserve-mw">+7.48 GW</strong></div>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <span class="kpi-label">Clean share</span>
+          <span class="kpi-val" id="clean-pct">27.4%</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Carbon</span>
+          <span class="kpi-val" id="co2-val">552 g</span>
+        </div>
+        <div class="kpi-cell">
+          <span class="kpi-label">Active plants</span>
+          <span class="kpi-val" id="active-plants">42 / 47</span>
+        </div>
+      </div>
+
+      <div class="sparkline-box">
+        <div class="sparkline-header">
+          <span>24-hour demand profile (PHT)</span>
+          <span class="font-mono" id="peak-note">Peak ~15.1 GW</span>
+        </div>
+        <svg class="sparkline-svg" id="demand-sparkline" viewBox="0 0 286 52" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="section-head">
+        <h2>Power by Fuel Source</h2>
+        <button class="reset-filter-link" id="reset-fuel-btn" style="display:none;">Show all</button>
+      </div>
+      <div class="fuel-list" id="fuel-list"></div>
+
+      <div class="hvdc-list">
+        <div class="section-head" style="margin-bottom:2px;">
+          <h2>Undersea HVDC Links</h2>
+          <span style="font-size:10.5px;color:var(--ink-muted);">350 kV DC</span>
+        </div>
+        <div class="hvdc-item" id="hvdc-leyte-card" data-hvdc="leyte-luzon">
+          <div>
+            <div class="hvdc-name">Leyte – Luzon HVDC</div>
+            <div class="hvdc-sub" id="hvdc-leyte-dir">Visayas → Luzon · 440 MW cap</div>
+          </div>
+          <div class="hvdc-flow" id="hvdc-leyte-mw">218 MW</div>
+        </div>
+        <div class="hvdc-item" id="hvdc-mvip-card" data-hvdc="mvip">
+          <div>
+            <div class="hvdc-name">Mindanao – Visayas (MVIP)</div>
+            <div class="hvdc-sub" id="hvdc-mvip-dir">Mindanao → Visayas · 450 MW cap</div>
+          </div>
+          <div class="hvdc-flow" id="hvdc-mvip-mw">264 MW</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="weather-strip" id="weather-strip">
+      <span>Weather: <strong id="weather-status">Fetching Open-Meteo…</strong></span>
+      <span class="font-mono" id="weather-metrics">—</span>
+    </div>
+  </aside>
+
+  <!-- Map Layer Controls & Zoom (Top Right) -->
+  <div class="map-toolbar">
+    <div class="layer-pills" role="group" aria-label="Map Layers">
+      <button class="layer-pill active" id="toggle-flow">Flow</button>
+      <button class="layer-pill active" id="toggle-plants">Plants</button>
+      <button class="layer-pill active" id="toggle-hvdc">HVDC</button>
+    </div>
+    <div class="zoom-stack">
+      <button class="zoom-btn" id="zoom-in" title="Zoom in">+</button>
+      <button class="zoom-btn" id="zoom-out" title="Zoom out">−</button>
+      <button class="zoom-btn" id="zoom-reset" title="Reset archipelago view" style="font-size:12px;">PH</button>
+    </div>
+  </div>
+
+  <!-- Plant / HVDC Inspector Card -->
+  <section class="plant-card" id="plant-card" aria-live="polite">
+    <div class="plant-card-accent" id="pc-accent"></div>
+    <div class="plant-card-body">
+      <div class="plant-card-top">
+        <h3 class="plant-card-title" id="pc-name">GNPower Dinginin</h3>
+        <button class="close-card-btn" id="close-plant-card" aria-label="Close card">&times;</button>
+      </div>
+      <div class="plant-subtitle" id="pc-sub">Coal · Mariveles, Bataan · Luzon Grid</div>
+
+      <div class="plant-output-row">
+        <div class="plant-mw-big" id="pc-mw">1,142 MW</div>
+        <div class="plant-cap" id="pc-cap">of 1,336 MW (85%)</div>
+      </div>
+      <div class="plant-bar"><div class="plant-bar-fill" id="pc-bar"></div></div>
+
+      <div class="plant-people" id="pc-people">
+        Enough electricity for roughly <strong>8.9 million Filipinos</strong> at average national per-capita demand.
+      </div>
+
+      <dl class="plant-facts">
+        <div>
+          <dt>Operator</dt>
+          <dd id="pc-operator">AboitizPower / ACEN</dd>
+        </div>
+        <div>
+          <dt>Grid & Voltage</dt>
+          <dd id="pc-grid">Luzon · 500 kV</dd>
+        </div>
+      </dl>
+      <p class="plant-note" id="pc-note"></p>
+    </div>
+  </section>
+
+  <!-- Hover Tooltip -->
+  <div id="map-tooltip"></div>
+
+  <!-- Bottom 24-Hour Replay Scrubber -->
+  <div class="replay-bar" role="region" aria-label="24-hour Grid Replay">
+    <button class="play-btn" id="play-btn" title="Play / Pause 24-hour replay (Space)" aria-label="Play replay">
+      <svg id="icon-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+      <svg id="icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </button>
+    <div class="scrubber-wrap">
+      <div class="scrubber-labels">
+        <span>00:00</span>
+        <strong class="font-mono" id="scrubber-time" style="color:var(--ink-primary);">Live · --:-- PHT</strong>
+        <span>23:55</span>
+      </div>
+      <input type="range" id="time-scrubber" min="0" max="287" value="144" aria-label="Time of day in Philippine Time" />
+    </div>
+    <button class="live-reset-btn is-live" id="live-reset-btn">Live</button>
+  </div>
+
+  <!-- About & Methodology Modal -->
+  <div class="modal-backdrop" id="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <div class="panel-kicker" style="margin-bottom:2px;">Methodology & Transparency</div>
+          <h2 id="about-title">About Philippine Grid Live</h2>
+        </div>
+        <button class="close-card-btn" id="close-about-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <p>
+        <strong>Philippine Grid Live</strong> is a lightweight, client-side visual explainer inspired by <em>fiftyhertz.uk</em>. It illustrates how the Philippines' <strong>60 Hz</strong> archipelago electricity system balances generation across <strong>Luzon</strong>, <strong>Visayas</strong>, and <strong>Mindanao</strong> — united by the Leyte–Luzon (440 MW) and Mindanao–Visayas MVIP (450 MW) undersea HVDC cables.
+      </p>
+      <p>
+        Because official real-time feeds from IEMOP (WESM) and NGCP are not exposed via open browser APIs, this standalone dashboard clearly separates what is <strong>measured live</strong> from what is <strong>calibrated and modeled</strong>:
+      </p>
+      <table class="method-table">
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th>Source</th>
+            <th>Kind</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Solar &amp; Wind Weather</strong></td>
+            <td>Open-Meteo live irradiance (W/m²) &amp; 100 m wind across 5 PH hubs</td>
+            <td><span class="tier-tag tier-live">Measured Live</span></td>
+          </tr>
+          <tr>
+            <td><strong>Plants, Mix &amp; HVDC</strong></td>
+            <td>DOE List of Existing Power Plants, IEMOP WESM regional shares, NGCP grid specs</td>
+            <td><span class="tier-tag tier-base">Official Baseline</span></td>
+          </tr>
+          <tr>
+            <td><strong>24h Dispatch &amp; Flow</strong></td>
+            <td>Merit-order diurnal dispatch, animated DC-flow corridor particles, 60 Hz micro-oscillation</td>
+            <td><span class="tier-tag tier-model">Modeled</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <strong>"Enough for how many Filipinos?"</strong> divides a plant's output by the average national per-capita electricity share (~0.128 kW per person, based on ~129 TWh annual generation across ~115M residents — covering homes, businesses, malls, and industry).
+      </p>
+      <p style="font-size:11.5px;color:var(--ink-muted);margin-bottom:0;">
+        Shortcuts: <kbd class="font-mono">Space</kbd> play/pause 24h replay · <kbd class="font-mono">L</kbd> toggle Light/Dark · <kbd class="font-mono">Esc</kbd> close cards. Basemap tiles © Esri &amp; OpenStreetMap contributors. Not affiliated with NGCP, IEMOP, or DOE.
+      </p>
+    </div>
+  </div>
+
+  <div id="toast">Link copied to clipboard</div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =====================================================================
+       1. REAL PHILIPPINE POWER FLEET (47 Flagship Plants, DOE / OSM Calibrated)
+       ===================================================================== */
+    const FUELS = {
+      coal:       { label: 'Coal',       color: '#475569', darkColor: '#94a3b8', co2: 880, clean: false },
+      gas:        { label: 'Natural Gas',color: '#d97706', darkColor: '#f59e0b', co2: 420, clean: false },
+      hydro:      { label: 'Hydro',      color: '#0284c7', darkColor: '#38bdf8', co2: 24,  clean: true  },
+      geothermal: { label: 'Geothermal', color: '#c2410c', darkColor: '#fb7185', co2: 38,  clean: true  },
+      solar:      { label: 'Solar',      color: '#d49b00', darkColor: '#facc15', co2: 41,  clean: true  },
+      wind:       { label: 'Wind',       color: '#0d9488', darkColor: '#2dd4bf', co2: 11,  clean: true  },
+      biomass:    { label: 'Biomass',    color: '#4d7c0f', darkColor: '#84cc16', co2: 230, clean: true  },
+      oil:        { label: 'Oil / Diesel',color:'#7c3aed', darkColor: '#a78bfa', co2: 720, clean: false },
+      bess:       { label: 'Battery',    color: '#2563eb', darkColor: '#60a5fa', co2: 0,   clean: true  }
+    };
+
+    const PLANTS = [
+      // LUZON
+      { id:'dinginin', name:'GNPower Dinginin', fuel:'coal', grid:'luzon', cap:1336, lat:14.419, lng:120.533, loc:'Mariveles, Bataan', op:'AboitizPower / ACEN', volt:'500 kV', note:'Largest supercritical coal-fired station in the Philippines, supplying Metro Manila and Central Luzon baseload.' },
+      { id:'sual', name:'Sual Power Station', fuel:'coal', grid:'luzon', cap:1294, lat:16.122, lng:120.102, loc:'Sual, Pangasinan', op:'San Miguel Global Power', volt:'230 kV', note:'Major Northern Luzon coal baseload anchor feeding the Labrador–San Jose 230 kV corridor.' },
+      { id:'excellent-lng', name:'Excellent Energy LNG', fuel:'gas', grid:'luzon', cap:1320, lat:13.648, lng:121.052, loc:'Ilijan, Batangas', op:'Meralco / Aboitiz / SMC', volt:'500 kV', note:'Modern combined-cycle LNG facility helping replace declining Malampaya domestic gas supply.' },
+      { id:'ilijan', name:'Ilijan Combined-Cycle', fuel:'gas', grid:'luzon', cap:1200, lat:13.634, lng:121.032, loc:'Batangas City', op:'South Premiere Power', volt:'500 kV', note:'Key flexible mid-merit gas plant connected to the Batangas LNG import terminal.' },
+      { id:'pagbilao', name:'Pagbilao Coal Station', fuel:'coal', grid:'luzon', cap:1155, lat:13.893, lng:121.745, loc:'Pagbilao, Quezon', op:'TeaM Energy / AboitizPower', volt:'500 kV', note:'Three-unit coal complex anchoring South Luzon generation along Tayabas Bay.' },
+      { id:'masinloc', name:'Masinloc Power Complex', fuel:'coal', grid:'luzon', cap:1019, lat:15.568, lng:119.922, loc:'Masinloc, Zambales', op:'Masinloc Power Partners', volt:'230 kV', note:'Coal station paired with grid-scale battery storage for frequency regulation.' },
+      { id:'santa-rita', name:'Santa Rita CCGT', fuel:'gas', grid:'luzon', cap:1000, lat:13.776, lng:121.028, loc:'Batangas City', op:'First Gas Power Corp.', volt:'230 kV', note:'Flagship First Gen natural gas plant ramping rapidly to track Metro Manila afternoon and evening peaks.' },
+      { id:'kalayaan', name:'Kalayaan Pumped Storage', fuel:'hydro', grid:'luzon', cap:736, lat:14.316, lng:121.477, loc:'Kalayaan, Laguna', op:'CBK Power Company', volt:'230 kV', note:'The Philippines’ primary giant water battery: pumps water uphill at night and dispatches rapidly at peak.' },
+      { id:'mariveles', name:'GNPower Mariveles', fuel:'coal', grid:'luzon', cap:632, lat:14.432, lng:120.548, loc:'Mariveles, Bataan', op:'AboitizPower / ACEN', volt:'230 kV', note:'Sister plant to Dinginin on the Bataan peninsula feeding the Hermosa substation.' },
+      { id:'calaca', name:'SEM-Calaca Coal', fuel:'coal', grid:'luzon', cap:600, lat:13.927, lng:120.785, loc:'Calaca, Batangas', op:'Semirara Mining & Power', volt:'230 kV', note:'Fired primarily with domestic coal mined from Semirara Island in Antique.' },
+      { id:'quezon-power', name:'Quezon Power (Mauban)', fuel:'coal', grid:'luzon', cap:511, lat:14.229, lng:121.754, loc:'Mauban, Quezon', op:'Quezon Power Ltd.', volt:'230 kV', note:'Eastern Luzon baseload plant feeding the Tayabas 500/230 kV backbone.' },
+      { id:'san-buena', name:'San Buenaventura Coal', fuel:'coal', grid:'luzon', cap:500, lat:14.218, lng:121.762, loc:'Mauban, Quezon', op:'Meralco PowerGen / EGCO', volt:'500 kV', note:'First supercritical coal unit in the country, contracted to Meralco.' },
+      { id:'san-lorenzo', name:'San Lorenzo CCGT', fuel:'gas', grid:'luzon', cap:500, lat:13.768, lng:121.033, loc:'Batangas City', op:'First Gas Power Corp.', volt:'230 kV', note:'Combined-cycle gas plant co-located with Santa Rita on Batangas Bay.' },
+      { id:'makban', name:'MakBan Geothermal', fuel:'geothermal', grid:'luzon', cap:458, lat:14.088, lng:121.216, loc:'Bay & Calauan, Laguna', op:'AP Renewables Inc.', volt:'230 kV', note:'One of Asia’s largest geothermal fields, supplying round-the-clock clean baseload near Manila.' },
+      { id:'san-roque', name:'San Roque Hydro', fuel:'hydro', grid:'luzon', cap:435, lat:16.143, lng:120.684, loc:'San Manuel, Pangasinan', op:'San Roque Power Corp.', volt:'230 kV', note:'Multipurpose dam on the Agno River providing peaking power and irrigation.' },
+      { id:'san-gabriel', name:'San Gabriel CCGT', fuel:'gas', grid:'luzon', cap:420, lat:13.785, lng:121.024, loc:'Batangas City', op:'First NatGas Power', volt:'230 kV', note:'High-efficiency Siemens gas turbine built to follow midday solar ramps.' },
+      { id:'magat', name:'Magat Hydro', fuel:'hydro', grid:'luzon', cap:388, lat:16.824, lng:121.454, loc:'Ramon, Isabela', op:'SN Aboitiz Power', volt:'230 kV', note:'Cagayan Valley reservoir hydro plant paired with on-site BESS for grid ancillary support.' },
+      { id:'san-marcelino', name:'San Marcelino Solar', fuel:'solar', grid:'luzon', cap:384, lat:14.974, lng:120.197, loc:'San Marcelino, Zambales', op:'ACEN Corp.', volt:'230 kV', note:'Utility-scale solar farm built on lahar-reclaimed plains of Zambales.' },
+      { id:'tarlac-solar', name:'Concepcion & Tarlac Solar', fuel:'solar', grid:'luzon', cap:350, lat:15.324, lng:120.665, loc:'Concepcion, Tarlac', op:'Solar Philippines / Prime', volt:'230 kV', note:'Central Luzon solar hub delivering sharp midday generation peaks.' },
+      { id:'bauang-oil', name:'Bauang Diesel Peaker', fuel:'oil', grid:'luzon', cap:255, lat:16.512, lng:120.335, loc:'Bauang, La Union', op:'1590 Energy Corp.', volt:'230 kV', note:'Fast-start bunker/diesel peaker dispatched mainly during tight afternoon or evening reserves.' },
+      { id:'tiwi', name:'Tiwi Geothermal', fuel:'geothermal', grid:'luzon', cap:234, lat:13.465, lng:123.646, loc:'Tiwi, Albay', op:'AP Renewables Inc.', volt:'230 kV', note:'Historic Bicol geothermal field operating since 1979 along the volcanic belt.' },
+      { id:'calatagan-solar', name:'Calatagan & Batangas Solar', fuel:'solar', grid:'luzon', cap:220, lat:13.861, lng:120.652, loc:'Calatagan, Batangas', op:'Solar Philippines / ACEN', volt:'69 kV', note:'Southern Tagalog utility solar cluster feeding Calabarzon daytime demand.' },
+      { id:'angat', name:'Angat Hydro', fuel:'hydro', grid:'luzon', cap:218, lat:14.912, lng:121.158, loc:'Norzagaray, Bulacan', op:'Angat Hydropower Corp.', volt:'115 kV', note:'Supplies both Metro Manila’s municipal water and peaking hydro electricity.' },
+      { id:'alaminos-solar', name:'Alaminos Solar', fuel:'solar', grid:'luzon', cap:180, lat:14.058, lng:121.252, loc:'Alaminos, Laguna', op:'ACEN Corp.', volt:'230 kV', note:'South Luzon solar complex coupled with battery energy storage.' },
+      { id:'pagudpud-wind', name:'Pagudpud & Caparispisan Wind', fuel:'wind', grid:'luzon', cap:160, lat:18.597, lng:120.779, loc:'Pagudpud, Ilocos Norte', op:'ACEN / NorthWind', volt:'115 kV', note:'Harnesses strong Northeast Amihan monsoon winds at Luzon’s northern tip.' },
+      { id:'bacman', name:'BacMan Geothermal', fuel:'geothermal', grid:'luzon', cap:152, lat:13.063, lng:123.922, loc:'Sorsogon / Albay', op:'Energy Development Corp.', volt:'230 kV', note:'Clean volcanic baseload sitting near the Luzon landing of the Leyte–Luzon HVDC link.' },
+      { id:'burgos-wind', name:'Burgos Wind Farm', fuel:'wind', grid:'luzon', cap:150, lat:18.514, lng:120.635, loc:'Burgos, Ilocos Norte', op:'Energy Development Corp.', volt:'115 kV', note:'50-turbine flagship wind farm along the Ilocos Norte coastline.' },
+      { id:'limay-bess', name:'Limay BESS Complex', fuel:'bess', grid:'luzon', cap:140, lat:14.539, lng:120.601, loc:'Limay, Bataan', op:'Universal Power Solutions', volt:'230 kV', note:'Grid-scale lithium-ion battery stabilizing 60 Hz frequency and discharging at evening peak.' },
+      { id:'pililla-wind', name:'Pililla Wind Farm', fuel:'wind', grid:'luzon', cap:54, lat:14.442, lng:121.345, loc:'Pililla, Rizal', op:'Alternergy Wind One', volt:'115 kV', note:'27 turbines along the Sierra Madre foothills overlooking Laguna de Bay.' },
+
+      // VISAYAS
+      { id:'tongonan', name:'Unified Leyte Geothermal', fuel:'geothermal', grid:'visayas', cap:709, lat:11.158, lng:124.642, loc:'Kananga & Ormoc, Leyte', op:'Energy Development Corp.', volt:'230 kV', note:'World-renowned geothermal complex powering Visayas and exporting clean power north via HVDC.' },
+      { id:'therma-visayas', name:'Therma Visayas Coal', fuel:'coal', grid:'visayas', cap:340, lat:10.312, lng:123.599, loc:'Toledo City, Cebu', op:'AboitizPower', volt:'230 kV', note:'Modern CFB coal plant anchoring Metro Cebu’s commercial and industrial power demand.' },
+      { id:'pedc', name:'Panay Energy Dev. (PEDC)', fuel:'coal', grid:'visayas', cap:314, lat:10.696, lng:122.587, loc:'Iloilo City, Panay', op:'Global Business Power', volt:'138 kV', note:'Primary baseload station for Panay Island and Western Visayas.' },
+      { id:'negros-solar', name:'Cadiz & Negros Solar Cluster', fuel:'solar', grid:'visayas', cap:285, lat:10.892, lng:123.279, loc:'Cadiz & San Carlos, Negros', op:'Helios / SaCaSol / ACEN', volt:'138 kV', note:'The Philippines’ "solar capital" — creates sharp midday surpluses across Negros and Cebu.' },
+      { id:'cedc', name:'Cebu Energy Dev. (CEDC)', fuel:'coal', grid:'visayas', cap:246, lat:10.354, lng:123.628, loc:'Toledo City, Cebu', op:'Global Business Power', volt:'138 kV', note:'Three-unit CFB coal facility supporting Cebu’s load center.' },
+      { id:'palinpinon', name:'Palinpinon Geothermal', fuel:'geothermal', grid:'visayas', cap:192, lat:9.286, lng:123.173, loc:'Valencia, Negros Oriental', op:'Energy Development Corp.', volt:'138 kV', note:'Clean volcanic baseload on Mt. Talinis feeding Negros and southern Cebu.' },
+      { id:'negros-bio', name:'Negros Bagasse Biomass', fuel:'biomass', grid:'visayas', cap:145, lat:10.425, lng:122.921, loc:'La Carlota & Victorias, Negros', op:'Victorias / San Carlos BioPower', volt:'69 kV', note:'Converts sugarcane bagasse from Negros sugar mills into dispatchable renewable electricity.' },
+      { id:'nabas-wind', name:'Nabas & Guimaras Wind', fuel:'wind', grid:'visayas', cap:90, lat:11.832, lng:122.055, loc:'Nabas, Aklan & Guimaras', op:'PetroWind / ACEN', volt:'69 kV', note:'Captures monsoon trade winds across northern Panay and Guimaras Strait.' },
+      { id:'visayas-bess', name:'Ormoc & Toledo BESS', fuel:'bess', grid:'visayas', cap:60, lat:11.015, lng:124.611, loc:'Ormoc, Leyte', op:'SMC / AboitizPower', volt:'138 kV', note:'Fast-response battery storage buffering Visayas grid frequency and solar swings.' },
+
+      // MINDANAO
+      { id:'agus-hydro', name:'Agus Hydro Complex (1–7)', fuel:'hydro', grid:'mindanao', cap:727, lat:8.185, lng:124.197, loc:'Iligan & Lanao del Norte', op:'PSALM / NPC', volt:'138 kV', note:'Seven cascading hydroelectric stations powered by Lake Lanao — the backbone of Mindanao clean energy.' },
+      { id:'kauswagan', name:'GNPower Kauswagan', fuel:'coal', grid:'mindanao', cap:552, lat:8.191, lng:124.095, loc:'Kauswagan, Lanao del Norte', op:'ACEN / Power Partners', volt:'230 kV', note:'Mindanao’s largest thermal plant, creating surplus capacity exported to Visayas via MVIP.' },
+      { id:'therma-south', name:'Therma South Coal', fuel:'coal', grid:'mindanao', cap:300, lat:7.001, lng:125.498, loc:'Toril, Davao City', op:'AboitizPower', volt:'230 kV', note:'Baseload coal plant serving Southern Mindanao and Metro Davao.' },
+      { id:'malita-coal', name:'Malita Coal Station', fuel:'coal', grid:'mindanao', cap:300, lat:6.405, lng:125.611, loc:'Malita, Davao Occidental', op:'SMC Consolidated Power', volt:'230 kV', note:'Southernmost major baseload plant anchoring the Davao–SOCCSKSARGEN corridor.' },
+      { id:'pulangi', name:'Pulangi IV Hydro', fuel:'hydro', grid:'mindanao', cap:255, lat:7.791, lng:125.025, loc:'Maramag, Bukidnon', op:'PSALM / NPC', volt:'138 kV', note:'Run-of-river hydro facility in central Bukidnon supplying flexible renewable output.' },
+      { id:'steag', name:'STEAG Mindanao Coal', fuel:'coal', grid:'mindanao', cap:232, lat:8.566, lng:124.756, loc:'Villanueva, Misamis Oriental', op:'STEAG State Power', volt:'138 kV', note:'Northern Mindanao thermal plant serving Cagayan de Oro and industrial parks.' },
+      { id:'gensan-solar', name:'Digos & GenSan Solar', fuel:'solar', grid:'mindanao', cap:120, lat:6.748, lng:125.352, loc:'Digos & General Santos', op:'Enfinity / Astronergy', volt:'69 kV', note:'High-insolation Mindanao solar cluster offsetting daytime cooling demand.' },
+      { id:'mt-apo', name:'Mt. Apo Geothermal', fuel:'geothermal', grid:'mindanao', cap:108, lat:7.008, lng:125.221, loc:'Kidapawan, North Cotabato', op:'Energy Development Corp.', volt:'138 kV', note:'Continuous clean geothermal power from the slopes of the country’s highest peak.' },
+      { id:'maco-bess', name:'Maco & Villanueva BESS', fuel:'bess', grid:'mindanao', cap:80, lat:7.358, lng:125.852, loc:'Maco, Davao de Oro', op:'Universal Power Solutions', volt:'138 kV', note:'Battery storage providing instant regulating reserves across eastern Mindanao.' }
+    ];
+
+    /* =====================================================================
+       2. TRANSMISSION CORRIDORS & HVDC SUBMARINE INTERCONNECTORS
+       ===================================================================== */
+    const CORRIDORS = [
+      // Luzon 500 kV / 230 kV Backbone
+      { id:'n-luzon-w', grid:'luzon', kv:230, hvdc:false, baseFlow:420, fuel:'wind', path:[[18.597,120.779],[18.514,120.635],[17.57,120.39],[16.512,120.335],[16.122,120.102]] },
+      { id:'n-luzon-e', grid:'luzon', kv:230, hvdc:false, baseFlow:580, fuel:'hydro', path:[[16.824,121.454],[16.143,120.684],[15.49,120.96],[14.81,121.05]] },
+      { id:'pangasinan-manila', grid:'luzon', kv:500, hvdc:false, baseFlow:1650, fuel:'coal', path:[[16.122,120.102],[15.568,119.922],[15.324,120.665],[14.98,120.72],[14.79,121.04],[14.599,120.984]] },
+      { id:'bataan-manila', grid:'luzon', kv:500, hvdc:false, baseFlow:2100, fuel:'coal', path:[[14.419,120.533],[14.539,120.601],[14.83,120.50],[14.95,120.73],[14.599,120.984]] },
+      { id:'batangas-manila', grid:'luzon', kv:500, hvdc:false, baseFlow:2450, fuel:'gas', path:[[13.634,121.032],[13.776,121.028],[13.927,120.785],[14.088,121.216],[14.316,121.477],[14.599,120.984]] },
+      { id:'quezon-manila', grid:'luzon', kv:500, hvdc:false, baseFlow:1550, fuel:'coal', path:[[13.893,121.745],[14.229,121.754],[14.12,121.52],[14.316,121.477],[14.599,120.984]] },
+      { id:'bicol-quezon', grid:'luzon', kv:230, hvdc:false, baseFlow:490, fuel:'geothermal', path:[[12.58,124.08],[13.063,123.922],[13.465,123.646],[13.62,123.19],[13.893,121.745]] },
+
+      // HVDC 1: Leyte–Luzon (350 kV DC, 440 MW)
+      { id:'leyte-luzon', grid:'hvdc', kv:350, hvdc:true, cap:440, name:'Leyte – Luzon HVDC', path:[[11.158,124.642],[11.50,124.98],[12.06,124.59],[12.50,124.28],[12.58,124.08]] },
+
+      // Visayas 230/138 kV Island Network
+      { id:'leyte-cebu', grid:'visayas', kv:230, hvdc:false, baseFlow:410, fuel:'geothermal', path:[[11.158,124.642],[11.05,124.40],[11.12,124.02],[10.45,124.00],[10.315,123.885]] },
+      { id:'cebu-backbone', grid:'visayas', kv:230, hvdc:false, baseFlow:520, fuel:'coal', path:[[10.312,123.599],[10.315,123.885],[9.92,123.60],[9.45,123.34]] },
+      { id:'cebu-bohol', grid:'visayas', kv:138, hvdc:false, baseFlow:140, fuel:'geothermal', path:[[11.015,124.611],[10.05,124.46],[9.65,123.87]] },
+      { id:'cebu-negros', grid:'visayas', kv:230, hvdc:false, baseFlow:310, fuel:'solar', path:[[10.312,123.599],[10.49,123.41],[10.892,123.279],[10.67,122.95],[10.425,122.921],[9.286,123.173]] },
+      { id:'negros-panay', grid:'visayas', kv:230, hvdc:false, baseFlow:290, fuel:'coal', path:[[10.67,122.95],[10.696,122.587],[11.24,122.63],[11.832,122.055]] },
+
+      // HVDC 2: Mindanao–Visayas Interconnection Project (MVIP, 350 kV DC, 450 MW)
+      { id:'mvip', grid:'hvdc', kv:350, hvdc:true, cap:450, name:'Mindanao – Visayas HVDC (MVIP)', path:[[8.191,124.095],[8.32,123.78],[8.65,123.42],[9.45,123.34]] },
+
+      // Mindanao 230/138 kV Backbone
+      { id:'mindanao-north', grid:'mindanao', kv:230, hvdc:false, baseFlow:640, fuel:'hydro', path:[[8.185,124.197],[8.191,124.095],[8.48,124.64],[8.566,124.756]] },
+      { id:'mindanao-central', grid:'mindanao', kv:230, hvdc:false, baseFlow:590, fuel:'hydro', path:[[8.566,124.756],[7.791,125.025],[7.008,125.221],[7.07,125.61]] },
+      { id:'mindanao-south', grid:'mindanao', kv:230, hvdc:false, baseFlow:480, fuel:'coal', path:[[6.405,125.611],[6.748,125.352],[7.001,125.498],[7.07,125.61],[7.358,125.852]] }
+    ];
+
+    const CITIES = [
+      { name:'Metro Manila', lat:14.599, lng:120.984, share:0.34, grid:'luzon' },
+      { name:'Cebu',         lat:10.315, lng:123.885, share:0.062, grid:'visayas' },
+      { name:'Davao',        lat:7.073,  lng:125.613, share:0.048, grid:'mindanao' },
+      { name:'Iloilo',       lat:10.720, lng:122.562, share:0.025, grid:'visayas' },
+      { name:'Cagayan de Oro',lat:8.454, lng:124.632, share:0.024, grid:'mindanao' },
+      { name:'Baguio',       lat:16.402, lng:120.596, share:0.018, grid:'luzon' }
+    ];
+
+    const REGION_VIEWS = {
+      all:      { lat: 12.45, lng: 122.10, zoom: 6, label: 'Philippines · 3 Interconnected Grids' },
+      luzon:    { lat: 15.10, lng: 121.05, zoom: 7, label: 'Luzon Grid · ~74% of National Load' },
+      visayas:  { lat: 10.65, lng: 123.55, zoom: 8, label: 'Visayas Grid · ~14% of National Load' },
+      mindanao: { lat: 7.65,  lng: 124.85, zoom: 8, label: 'Mindanao Grid · ~12% of National Load' }
+    };
+
+    /* =====================================================================
+       3. STATE & URL SYNC (?fuel=...#view=zoom/lat/lng)
+       ===================================================================== */
+    const state = {
+      region: 'all',
+      fuelFilter: 'all',
+      dark: false,
+      isLive: true,
+      replayMinutes: getCurrentPHTMinutes(),
+      playing: false,
+      layers: { flow: true, plants: true, hvdc: true },
+      selectedPlantId: null,
+      hoveredPlantId: null,
+      weather: {
+        loaded: false,
+        solarFactor: 1.0,
+        windFactor: 1.0,
+        avgRadiation: null,
+        avgWindMs: null
+      },
+      freq: 60.000,
+      snapshot: null
+    };
+
+    function getCurrentPHTMinutes() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const pht = new Date(utcMs + 8 * 3600000);
+      return pht.getHours() * 60 + pht.getMinutes();
+    }
+
+    function formatMinutesPHT(totalMins) {
+      const m = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function parseInitialURL() {
+      const params = new URLSearchParams(window.location.search);
+      const fuel = (params.get('fuel') || 'all').toLowerCase();
+      if (fuel === 'all' || FUELS[fuel]) state.fuelFilter = fuel;
+
+      let view = { ...REGION_VIEWS.all };
+      const hash = window.location.hash || '';
+      const match = hash.match(/view=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/);
+      if (match) {
+        view = { zoom: parseFloat(match[1]), lat: parseFloat(match[2]), lng: parseFloat(match[3]) };
+      }
+      return view;
+    }
+
+    function syncURL() {
+      if (!map) return;
+      const c = map.getCenter();
+      const z = map.getZoom().toFixed(2);
+      const q = state.fuelFilter === 'all' ? '' : `?fuel=${encodeURIComponent(state.fuelFilter)}`;
+      const h = `#view=${z}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}`;
+      try {
+        history.replaceState(null, '', `${window.location.pathname}${q}${h}`);
+      } catch (_) {}
+    }
+
+    /* =====================================================================
+       4. CALIBRATED 24-HOUR PHILIPPINE GRID DISPATCH MODEL
+       ===================================================================== */
+    // Diurnal PH load curve (0..24h PHT), normalized around 1.0 = ~13.3 GW system average
+    function diurnalLoadCurve(hour) {
+      // Early morning trough (~03:30), steep morning rise, hot afternoon peak (~14:00), evening hump (~19:30)
+      const base = 0.88;
+      const morningDip = -0.14 * Math.exp(-Math.pow((hour - 3.6) / 2.6, 2));
+      const afternoonPeak = 0.27 * Math.exp(-Math.pow((hour - 14.2) / 3.4, 2));
+      const eveningPeak = 0.21 * Math.exp(-Math.pow((hour - 19.6) / 2.2, 2));
+      return base + morningDip + afternoonPeak + eveningPeak;
+    }
+
+    function solarCurve(hour) {
+      if (hour < 5.7 || hour > 18.1) return 0;
+      const x = (hour - 5.7) / (18.1 - 5.7);
+      return Math.pow(Math.sin(x * Math.PI), 1.35);
+    }
+
+    function computeGridSnapshot(minutesPHT) {
+      const hour = minutesPHT / 60;
+      const loadMul = diurnalLoadCurve(hour);
+      const sunRaw = solarCurve(hour);
+      // Apply real Open-Meteo live modulation when in Live mode
+      const sunMod = state.isLive ? state.weather.solarFactor : 0.92;
+      const windMod = state.isLive ? state.weather.windFactor : 0.65;
+
+      const plantsOut = PLANTS.map((p, idx) => {
+        // Stable plant-specific variation so every unit feels distinct
+        const seed = ((idx * 37) % 19) / 100 - 0.09;
+        let cf = 0.5;
+        let status = 'online';
+
+        switch (p.fuel) {
+          case 'coal':
+            cf = Math.min(0.94, Math.max(0.58, 0.72 * loadMul + 0.08 + seed * 0.6));
+            break;
+          case 'geothermal':
+            cf = Math.min(0.93, Math.max(0.74, 0.84 + seed * 0.4));
+            break;
+          case 'gas':
+            cf = Math.min(0.92, Math.max(0.28, 0.56 * loadMul + (hour > 17 && hour < 22 ? 0.16 : 0) + seed * 0.5));
+            break;
+          case 'hydro':
+            if (p.id === 'kalayaan') {
+              // Pumped storage charges off-peak, dispatches heavily afternoon/evening
+              cf = (hour >= 1 && hour <= 5.5) ? 0.04 : Math.min(0.88, Math.max(0.15, (loadMul - 0.72) * 1.9));
+            } else {
+              cf = Math.min(0.84, Math.max(0.30, 0.52 * loadMul + (hour > 17 && hour < 21.5 ? 0.14 : 0) + seed * 0.4));
+            }
+            break;
+          case 'solar':
+            cf = Math.min(0.88, Math.max(0, sunRaw * 0.82 * sunMod * (1 + seed * 0.5)));
+            if (cf < 0.01) status = 'standby';
+            break;
+          case 'wind':
+            // Amihan / coastal breeze stronger afternoon & night
+            const windDiurnal = 0.48 + 0.16 * Math.sin(((hour - 11) / 24) * Math.PI * 2);
+            cf = Math.min(0.88, Math.max(0.14, windDiurnal * windMod * (1 + seed * 0.7)));
+            break;
+          case 'biomass':
+            cf = Math.min(0.76, Math.max(0.45, 0.62 + seed * 0.4));
+            break;
+          case 'oil':
+            // Peaker only runs hard at afternoon/evening peak
+            cf = (loadMul > 1.02) ? Math.min(0.75, (loadMul - 0.96) * 2.8) : 0.04;
+            if (cf < 0.06) status = 'standby';
+            break;
+          case 'bess':
+            // Discharges on sunset/evening ramp (17:30–21:30), idles/charges midday & overnight
+            if (hour >= 17.2 && hour <= 21.8) {
+              cf = 0.68 * Math.sin(((hour - 17.2) / 4.6) * Math.PI);
+            } else if (hour >= 12.8 && hour <= 15.8) {
+              cf = 0.35;
+            } else {
+              cf = 0.05;
+              status = 'standby';
+            }
+            break;
+        }
+
+        const mw = Math.round(p.cap * cf);
+        return { ...p, mw, cf, status };
+      });
+
+      // Aggregate by region (scaled smoothly to IEMOP realistic national totals ~11-15.4 GW)
+      const byGrid = { luzon: { gen:0, cap:0, avail:0 }, visayas: { gen:0, cap:0, avail:0 }, mindanao: { gen:0, cap:0, avail:0 } };
+      plantsOut.forEach(p => {
+        byGrid[p.grid].gen += p.mw;
+        byGrid[p.grid].cap += p.cap;
+        // Available dependable capacity excludes offline solar at night
+        const availUnit = p.fuel === 'solar' ? Math.round(p.cap * Math.max(0.05, sunRaw * 0.85)) : Math.round(p.cap * 0.88);
+        byGrid[p.grid].avail += availUnit;
+      });
+
+      // Realistic HVDC inter-island transfers (calibrated to NGCP operational behavior)
+      // Mindanao usually exports 180–340 MW north to Visayas via MVIP;
+      // Leyte–Luzon transfers 120–310 MW north (or flips south during Visayas evening pinch).
+      const mvipMW = Math.round(Math.min(420, Math.max(110, 195 + 145 * Math.max(0, loadMul - 0.82))));
+      const leyteRaw = Math.round(240 - 190 * Math.exp(-Math.pow((hour - 19.2) / 2.4, 2)) + 65 * sunRaw);
+      const leyteMW = Math.max(-220, Math.min(390, leyteRaw)); // positive: Visayas -> Luzon; negative: Luzon -> Visayas
+
+      const regionScale = { luzon: 1.03, visayas: 1.08, mindanao: 1.02 };
+      const regions = {};
+      ['luzon', 'visayas', 'mindanao'].forEach(g => {
+        const netImport = g === 'luzon' ? leyteMW : (g === 'visayas' ? (mvipMW - leyteMW) : -mvipMW);
+        const demand = Math.round(byGrid[g].gen * regionScale[g] + netImport);
+        // Official-like available supply margin (Luzon ~14.7 GW, Visayas ~2.75 GW, Mindanao ~3.45 GW)
+        const availBase = g === 'luzon' ? 14850 : (g === 'visayas' ? 2760 : 3440);
+        const avail = Math.round(availBase + (sunRaw - 0.35) * (g === 'luzon' ? 850 : g === 'visayas' ? 240 : 110));
+        const reserve = avail - demand;
+        const reservePct = (reserve / demand) * 100;
+        let alert = 'normal';
+        if (reservePct < 6.5) alert = 'red';
+        else if (reservePct < 13.5) alert = 'yellow';
+        regions[g] = { demand, avail, reserve, reservePct, alert };
+      });
+
+      const sysDemand = regions.luzon.demand + regions.visayas.demand + regions.mindanao.demand;
+      const sysAvail = regions.luzon.avail + regions.visayas.avail + regions.mindanao.avail;
+      const sysReserve = sysAvail - sysDemand;
+      const sysReservePct = (sysReserve / sysDemand) * 100;
+      const sysAlert = (regions.luzon.alert === 'red' || regions.visayas.alert === 'red') ? 'red'
+                     : (regions.luzon.alert === 'yellow' || regions.visayas.alert === 'yellow' || sysReservePct < 14) ? 'yellow'
+                     : 'normal';
+      regions.all = { demand: sysDemand, avail: sysAvail, reserve: sysReserve, reservePct: sysReservePct, alert: sysAlert };
+
+      // Filter plants by active region for breakdown
+      const regionPlants = state.region === 'all' ? plantsOut : plantsOut.filter(p => p.grid === state.region);
+      const fuelTotals = {};
+      Object.keys(FUELS).forEach(k => fuelTotals[k] = 0);
+      let totalGenRegion = 0;
+      let weightedCO2 = 0;
+      let cleanGen = 0;
+      let activeCount = 0;
+
+      regionPlants.forEach(p => {
+        fuelTotals[p.fuel] += p.mw;
+        totalGenRegion += p.mw;
+        weightedCO2 += p.mw * FUELS[p.fuel].co2;
+        if (FUELS[p.fuel].clean) cleanGen += p.mw;
+        if (p.mw >= 5) activeCount++;
+      });
+
+      const co2Intensity = totalGenRegion > 0 ? Math.round(weightedCO2 / totalGenRegion) : 550;
+      const cleanPct = totalGenRegion > 0 ? (cleanGen / totalGenRegion) * 100 : 25;
+
+      return {
+        hour,
+        minutesPHT,
+        plants: plantsOut,
+        regionPlants,
+        regions,
+        fuelTotals,
+        totalGenRegion,
+        co2Intensity,
+        cleanPct,
+        activeCount,
+        totalCount: regionPlants.length,
+        hvdc: { leyteMW, mvipMW }
+      };
+    }
+
+    /* =====================================================================
+       5. LEAFLET MAP INITIALIZATION (CARTO POSITRON LIGHT / DARK MATTER)
+       ===================================================================== */
+    const initialView = parseInitialURL();
+    const map = L.map('map', {
+      center: [initialView.lat, initialView.lng],
+      zoom: initialView.zoom,
+      minZoom: 5,
+      maxZoom: 12,
+      zoomControl: false,
+      preferCanvas: true,
+      maxBounds: [[2.0, 114.0], [22.0, 130.5]],
+      maxBoundsViscosity: 0.7
+    });
+
+    const TILE_SETS = {
+      light: {
+        base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        ref:  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+      },
+      dark: {
+        base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        ref:  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+      }
+    };
+
+    function createBasemapGroup(mode) {
+      const set = TILE_SETS[mode];
+      return L.layerGroup([
+        L.tileLayer(set.base, {
+          maxZoom: 16,
+          attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap'
+        }),
+        L.tileLayer(set.ref, {
+          maxZoom: 16,
+          opacity: mode === 'dark' ? 0.72 : 0.85
+        })
+      ]);
+    }
+
+    let tileLayer = createBasemapGroup('light').addTo(map);
+
+    map.on('moveend zoomend', syncURL);
+
+    /* =====================================================================
+       6. ANIMATED CANVAS OVERLAY (CORRIDORS, FLOW PARTICLES, POWER PLANTS)
+       ===================================================================== */
+    const canvas = document.getElementById('flow-canvas');
+    const ctx = canvas.getContext('2d');
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let particles = [];
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function initParticles() {
+      particles = [];
+      CORRIDORS.forEach(c => {
+        const count = c.hvdc ? 14 : Math.max(7, Math.round((c.baseFlow || 300) / 140));
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            corridorId: c.id,
+            t: i / count + Math.random() * 0.04,
+            speedJitter: 0.85 + Math.random() * 0.3
+          });
+        }
+      });
+    }
+    initParticles();
+
+    function projectPath(latlngs) {
+      return latlngs.map(([lat, lng]) => map.latLngToContainerPoint([lat, lng]));
+    }
+
+    function samplePolyline(pts, t) {
+      let total = 0;
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dy = pts[i + 1].y - pts[i].y;
+        const len = Math.hypot(dx, dy);
+        segs.push(len);
+        total += len;
+      }
+      if (total < 0.001) return pts[0];
+      let target = Math.max(0, Math.min(1, t)) * total;
+      for (let i = 0; i < segs.length; i++) {
+        if (target <= segs[i] || i === segs.length - 1) {
+          const frac = segs[i] > 0 ? target / segs[i] : 0;
+          return {
+            x: pts[i].x + (pts[i + 1].x - pts[i].x) * frac,
+            y: pts[i].y + (pts[i + 1].y - pts[i].y) * frac
+          };
+        }
+        target -= segs[i];
+      }
+      return pts[pts.length - 1];
+    }
+
+    function getFuelColor(fuelKey) {
+      const f = FUELS[fuelKey] || FUELS.coal;
+      return state.dark ? f.darkColor : f.color;
+    }
+
+    let lastFrameTs = performance.now();
+    let plantHitTargets = [];
+
+    function renderCanvas(ts) {
+      const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
+      lastFrameTs = ts;
+
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      ctx.clearRect(0, 0, w, h);
+
+      const snap = state.snapshot;
+      if (!snap) {
+        requestAnimationFrame(renderCanvas);
+        return;
+      }
+
+      const loadMul = diurnalLoadCurve(snap.hour);
+      const projectedCorridors = new Map();
+
+      // 1. Draw Transmission Corridors & HVDC Links
+      if (state.layers.flow || state.layers.hvdc) {
+        CORRIDORS.forEach(c => {
+          if (c.hvdc && !state.layers.hvdc) return;
+          if (!c.hvdc && !state.layers.flow) return;
+
+          const pts = projectPath(c.path);
+          projectedCorridors.set(c.id, pts);
+
+          const isFilteredOut = state.fuelFilter !== 'all' && !c.hvdc && c.fuel !== state.fuelFilter;
+          const isRegionDim = state.region !== 'all' && !c.hvdc && c.grid !== state.region;
+          const alpha = (isFilteredOut || isRegionDim) ? 0.14 : (c.hvdc ? 0.92 : (state.dark ? 0.52 : 0.45));
+
+          ctx.save();
+          ctx.beginPath();
+          pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+
+          if (c.hvdc) {
+            ctx.setLineDash([6, 4]);
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = state.dark ? `rgba(226, 232, 240, ${alpha})` : `rgba(15, 23, 42, ${alpha})`;
+          } else {
+            ctx.lineWidth = c.kv >= 500 ? 2.4 : 1.6;
+            ctx.strokeStyle = state.dark
+              ? `rgba(148, 163, 184, ${alpha})`
+              : `rgba(51, 65, 85, ${alpha})`;
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 2. Draw Animated Directional Flow Particles
+      if (state.layers.flow) {
+        particles.forEach(pt => {
+          const c = CORRIDORS.find(x => x.id === pt.corridorId);
+          if (!c) return;
+          if (c.hvdc && !state.layers.hvdc) return;
+          const pts = projectedCorridors.get(c.id);
+          if (!pts) return;
+
+          let flowMW = (c.baseFlow || 300) * loadMul;
+          let dir = 1;
+          if (c.id === 'leyte-luzon') {
+            flowMW = Math.abs(snap.hvdc.leyteMW);
+            dir = snap.hvdc.leyteMW >= 0 ? 1 : -1;
+          } else if (c.id === 'mvip') {
+            flowMW = snap.hvdc.mvipMW;
+            dir = 1;
+          }
+
+          // Square-root speed scaling inspired by fiftyhertz.uk
+          const speed = (0.045 + 0.0042 * Math.sqrt(Math.max(20, flowMW))) * pt.speedJitter;
+          pt.t = (pt.t + dir * speed * dt + 1) % 1;
+
+          const isFilteredOut = state.fuelFilter !== 'all' && !c.hvdc && c.fuel !== state.fuelFilter;
+          const isRegionDim = state.region !== 'all' && !c.hvdc && c.grid !== state.region;
+          if (isFilteredOut || isRegionDim) return;
+
+          const pos = samplePolyline(pts, pt.t);
+          const color = c.hvdc
+            ? (state.dark ? '#38bdf8' : '#0369a1')
+            : getFuelColor(c.fuel);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, c.hvdc ? 3.2 : (c.kv >= 500 ? 2.7 : 2.1), 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          if (state.dark) {
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 7;
+          }
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 3. Draw HVDC Submarine Callout Pills on Map
+      if (state.layers.hvdc && map.getZoom() >= 6) {
+        const hvdcLabels = [
+          {
+            id: 'leyte-luzon',
+            lat: 12.16, lng: 124.75,
+            text: `HVDC ${Math.abs(snap.hvdc.leyteMW)} MW ${snap.hvdc.leyteMW >= 0 ? '↑' : '↓'}`
+          },
+          {
+            id: 'mvip',
+            lat: 8.92, lng: 123.58,
+            text: `MVIP ${snap.hvdc.mvipMW} MW ↑`
+          }
+        ];
+        ctx.save();
+        ctx.font = '600 10.5px "JetBrains Mono", monospace';
+        hvdcLabels.forEach(lb => {
+          const p = map.latLngToContainerPoint([lb.lat, lb.lng]);
+          const tw = ctx.measureText(lb.text).width;
+          const padX = 7, bh = 20;
+          const bx = p.x - (tw + padX * 2) / 2;
+          const by = p.y - bh / 2;
+
+          ctx.fillStyle = state.dark ? 'rgba(18, 22, 30, 0.90)' : 'rgba(252, 251, 248, 0.94)';
+          ctx.strokeStyle = state.dark ? '#38bdf8' : '#0f172a';
+          ctx.lineWidth = 1;
+          roundRect(ctx, bx, by, tw + padX * 2, bh, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = state.dark ? '#e2e8f0' : '#0f172a';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lb.text, bx + padX, p.y + 0.5);
+        });
+        ctx.restore();
+      }
+
+      // 4. Draw Major City Demand Anchors (subtle editorial labels)
+      if (map.getZoom() >= 6) {
+        ctx.save();
+        CITIES.forEach(city => {
+          const p = map.latLngToContainerPoint([city.lat, city.lng]);
+          const cityGW = (snap.regions.all.demand * city.share) / 1000;
+          const r = 3 + Math.sqrt(cityGW) * 2.6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = state.dark ? 'rgba(250, 204, 21, 0.16)' : 'rgba(20, 23, 31, 0.08)';
+          ctx.fill();
+          ctx.strokeStyle = state.dark ? 'rgba(250, 204, 21, 0.45)' : 'rgba(20, 23, 31, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // 5. Draw 47 Philippine Power Plants (Concentric Capacity + Live Output Rings)
+      plantHitTargets = [];
+      if (state.layers.plants) {
+        const zoomScale = Math.max(0.78, Math.min(1.45, (map.getZoom() - 3.5) / 3.2));
+        // Draw smaller plants on top so they remain clickable
+        const sorted = [...snap.plants].sort((a, b) => b.cap - a.cap);
+
+        sorted.forEach(p => {
+          const pt = map.latLngToContainerPoint([p.lat, p.lng]);
+          if (pt.x < -30 || pt.x > w + 30 || pt.y < -30 || pt.y > h + 30) return;
+
+          const matchesFuel = state.fuelFilter === 'all' || p.fuel === state.fuelFilter;
+          const matchesRegion = state.region === 'all' || p.grid === state.region;
+          const active = matchesFuel && matchesRegion;
+
+          const outerR = Math.max(4.5, Math.sqrt(p.cap) * 0.40 * zoomScale);
+          const innerR = outerR * Math.sqrt(Math.max(0.06, p.cf));
+          const color = getFuelColor(p.fuel);
+          const isSelected = state.selectedPlantId === p.id;
+          const isHovered = state.hoveredPlantId === p.id;
+
+          ctx.save();
+          ctx.globalAlpha = active ? 1 : 0.14;
+
+          // Subtle paper/dark halo for editorial crispness
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, outerR + (isSelected ? 3.5 : 1.5), 0, Math.PI * 2);
+          ctx.fillStyle = state.dark ? 'rgba(14, 17, 23, 0.85)' : 'rgba(252, 251, 248, 0.92)';
+          ctx.fill();
+
+          // Outer Capacity Ring
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, outerR, 0, Math.PI * 2);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = isSelected || isHovered ? 2.4 : 1.5;
+          ctx.stroke();
+
+          // Inner Live Output Disk
+          if (p.mw > 3) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, innerR, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.globalAlpha = active ? (state.dark ? 0.85 : 0.80) : 0.10;
+            ctx.fill();
+          }
+
+          // Selection Ring
+          if (isSelected) {
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, outerR + 5, 0, Math.PI * 2);
+            ctx.strokeStyle = state.dark ? '#f8fafc' : '#14171f';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+
+          ctx.restore();
+
+          if (active) {
+            plantHitTargets.push({ plant: p, x: pt.x, y: pt.y, r: Math.max(outerR + 5, 11) });
+          }
+        });
+      }
+
+      requestAnimationFrame(renderCanvas);
+    }
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    /* =====================================================================
+       7. MAP INTERACTION (HOVER TOOLTIP & CLICK INSPECTOR)
+       ===================================================================== */
+    const tooltip = document.getElementById('map-tooltip');
+
+    function findPlantAt(containerPoint) {
+      // Search in reverse (smallest/topmost first)
+      for (let i = plantHitTargets.length - 1; i >= 0; i--) {
+        const t = plantHitTargets[i];
+        if (Math.hypot(containerPoint.x - t.x, containerPoint.y - t.y) <= t.r) {
+          return t.plant;
+        }
+      }
+      return null;
+    }
+
+    map.on('mousemove', (e) => {
+      const hit = findPlantAt(e.containerPoint);
+      if (hit) {
+        state.hoveredPlantId = hit.id;
+        map.getContainer().style.cursor = 'pointer';
+        const col = getFuelColor(hit.fuel);
+        tooltip.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
+            <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block;"></span>
+            <strong>${hit.name}</strong>
+          </div>
+          <div style="color:var(--ink-secondary);font-size:11px;">
+            ${FUELS[hit.fuel].label} · <span class="font-mono" style="color:var(--ink-primary);font-weight:600;">${hit.mw.toLocaleString()} MW</span> / ${hit.cap.toLocaleString()} MW
+          </div>
+        `;
+        tooltip.style.display = 'block';
+        const mx = e.originalEvent.clientX;
+        const my = e.originalEvent.clientY;
+        tooltip.style.left = `${Math.min(window.innerWidth - 245, mx + 14)}px`;
+        tooltip.style.top = `${Math.max(62, my - 12)}px`;
+      } else {
+        state.hoveredPlantId = null;
+        map.getContainer().style.cursor = '';
+        tooltip.style.display = 'none';
+      }
+    });
+
+    map.on('mouseout', () => {
+      state.hoveredPlantId = null;
+      tooltip.style.display = 'none';
+    });
+
+    map.on('click', (e) => {
+      const hit = findPlantAt(e.containerPoint);
+      if (hit) {
+        state.selectedPlantId = hit.id;
+        renderPlantCard(hit);
+      } else if (state.selectedPlantId) {
+        state.selectedPlantId = null;
+        document.getElementById('plant-card').classList.remove('visible');
+      }
+    });
+
+    function renderPlantCard(p) {
+      const card = document.getElementById('plant-card');
+      const col = getFuelColor(p.fuel);
+      const pct = Math.round((p.mw / p.cap) * 100);
+      // 1 MW ≈ 7,800 Filipinos at 0.128 kW avg per capita
+      const people = p.mw * 7800;
+      const peopleStr = people >= 1e6
+        ? `${(people / 1e6).toFixed(1)} million Filipinos`
+        : `${Math.round(people / 1000).toLocaleString()},000 Filipinos`;
+
+      document.getElementById('pc-accent').style.background = col;
+      document.getElementById('pc-name').textContent = p.name;
+      document.getElementById('pc-sub').textContent = `${FUELS[p.fuel].label} · ${p.loc}`;
+      document.getElementById('pc-mw').textContent = `${p.mw.toLocaleString()} MW`;
+      document.getElementById('pc-cap').textContent = `of ${p.cap.toLocaleString()} MW (${pct}%)`;
+      const bar = document.getElementById('pc-bar');
+      bar.style.width = `${pct}%`;
+      bar.style.background = col;
+      document.getElementById('pc-people').innerHTML = p.mw > 0
+        ? `Enough electricity for roughly <strong>${peopleStr}</strong> at average national per-capita demand.`
+        : `Currently on <strong>standby</strong> (zero output at this hour).`;
+      document.getElementById('pc-operator').textContent = p.op;
+      document.getElementById('pc-grid').textContent = `${p.grid.charAt(0).toUpperCase() + p.grid.slice(1)} · ${p.volt}`;
+      document.getElementById('pc-note').textContent = p.note;
+
+      card.classList.add('visible');
+    }
+
+    /* =====================================================================
+       8. UI RENDERING (PANEL, SPARKLINE, FUEL BARS, HVDC, ALERTS)
+       ===================================================================== */
+    function renderSparkline(currentMin) {
+      const svg = document.getElementById('demand-sparkline');
+      const W = 286, H = 52, padY = 6;
+      const samples = [];
+      let minV = Infinity, maxV = -Infinity;
+
+      for (let h = 0; h <= 24; h += 0.5) {
+        const s = computeGridSnapshot(h * 60);
+        const v = s.regions[state.region].demand / 1000;
+        samples.push({ h, v });
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+
+      document.getElementById('peak-note').textContent = `Peak ~${maxV.toFixed(1)} GW`;
+      const span = Math.max(0.5, maxV - minV);
+      const mapX = h => (h / 24) * W;
+      const mapY = v => H - padY - ((v - minV) / span) * (H - padY * 2);
+
+      const d = samples.map((pt, i) => `${i === 0 ? 'M' : 'L'}${mapX(pt.h).toFixed(1)},${mapY(pt.v).toFixed(1)}`).join(' ');
+      const areaD = `${d} L${W},${H} L0,${H} Z`;
+
+      // Current hour point
+      const curH = currentMin / 60;
+      const curV = state.snapshot.regions[state.region].demand / 1000;
+      const cx = mapX(curH);
+      const cy = mapY(curV);
+
+      const strokeCol = state.dark ? '#60a5fa' : '#1a4d7c';
+      const fillCol = state.dark ? 'rgba(96, 165, 250, 0.14)' : 'rgba(26, 77, 124, 0.10)';
+      const avgLineY = mapY((minV + maxV) * 0.52);
+
+      svg.innerHTML = `
+        <line x1="0" y1="${avgLineY.toFixed(1)}" x2="${W}" y2="${avgLineY.toFixed(1)}" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1" />
+        <path d="${areaD}" fill="${fillCol}" />
+        <path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="1.8" stroke-linejoin="round" />
+        <line x1="${cx.toFixed(1)}" y1="2" x2="${cx.toFixed(1)}" y2="${H}" stroke="${strokeCol}" stroke-width="1" opacity="0.4" />
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.6" fill="${strokeCol}" stroke="var(--bg-surface-solid)" stroke-width="1.5" />
+      `;
+    }
+
+    function updateUI() {
+      const mins = state.isLive ? getCurrentPHTMinutes() : state.replayMinutes;
+      state.snapshot = computeGridSnapshot(mins);
+      const snap = state.snapshot;
+      const reg = snap.regions[state.region];
+
+      // Clock & Mode indicators
+      const timeStr = formatMinutesPHT(mins);
+      document.getElementById('clock-readout').textContent = `${timeStr} PHT`;
+      document.getElementById('scrubber-time').textContent = `${state.isLive ? 'Live' : 'Replay'} · ${timeStr} PHT`;
+      document.getElementById('live-dot').classList.toggle('is-replay', !state.isLive);
+      document.getElementById('panel-mode-tag').textContent = state.isLive ? 'LIVE MODEL' : '24H REPLAY';
+      document.getElementById('live-reset-btn').classList.toggle('is-live', state.isLive);
+      document.getElementById('live-reset-btn').textContent = state.isLive ? 'Live' : 'Back to Live';
+      if (state.isLive) {
+        document.getElementById('time-scrubber').value = Math.floor(mins / 5);
+      }
+
+      // Region Title & Hero Numbers
+      document.getElementById('panel-region-title').textContent = REGION_VIEWS[state.region].label;
+      document.getElementById('demand-gw').textContent = (reg.demand / 1000).toFixed(2);
+      document.getElementById('avail-gw').textContent = `${(reg.avail / 1000).toFixed(1)} GW`;
+      document.getElementById('reserve-mw').textContent = `${reg.reserve >= 0 ? '+' : ''}${(reg.reserve / 1000).toFixed(2)} GW`;
+
+      // Alert Badge
+      const badge = document.getElementById('alert-badge');
+      badge.className = `alert-badge ${reg.alert}`;
+      document.getElementById('alert-label').textContent =
+        reg.alert === 'red' ? 'Red Alert' : reg.alert === 'yellow' ? 'Yellow Alert' : 'Grid Normal';
+      document.getElementById('alert-margin').textContent = `${reg.reservePct >= 0 ? '+' : ''}${reg.reservePct.toFixed(0)}% res`;
+
+      // KPI Strip
+      document.getElementById('clean-pct').textContent = `${snap.cleanPct.toFixed(1)}%`;
+      document.getElementById('co2-val').textContent = `${snap.co2Intensity} g`;
+      document.getElementById('active-plants').textContent = `${snap.activeCount} / ${snap.totalCount}`;
+
+      // Fuel Mix Breakdown
+      const fuelListEl = document.getElementById('fuel-list');
+      const sortedFuels = Object.keys(FUELS)
+        .map(key => ({ key, mw: snap.fuelTotals[key] || 0 }))
+        .filter(item => item.mw > 0 || state.fuelFilter === item.key)
+        .sort((a, b) => b.mw - a.mw);
+
+      const maxFuelMW = Math.max(1, sortedFuels[0]?.mw || 1);
+      fuelListEl.innerHTML = sortedFuels.map(({ key, mw }) => {
+        const pct = snap.totalGenRegion > 0 ? (mw / snap.totalGenRegion) * 100 : 0;
+        const barW = Math.max(2, (mw / maxFuelMW) * 100);
+        const col = getFuelColor(key);
+        const isActive = state.fuelFilter === key;
+        const isDim = state.fuelFilter !== 'all' && !isActive;
+        return `
+          <button class="fuel-row ${isActive ? 'active' : ''} ${isDim ? 'dimmed' : ''}" data-fuel="${key}">
+            <span class="fuel-swatch" style="background:${col}"></span>
+            <span class="fuel-name">${FUELS[key].label}</span>
+            <span class="fuel-bar-track"><span class="fuel-bar-fill" style="width:${barW.toFixed(1)}%;background:${col};"></span></span>
+            <span class="fuel-mw">${mw >= 1000 ? (mw/1000).toFixed(2)+' GW' : mw+' MW'}</span>
+            <span class="fuel-pct">${pct.toFixed(0)}%</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('reset-fuel-btn').style.display = state.fuelFilter === 'all' ? 'none' : 'inline';
+
+      // HVDC Links
+      const leyte = snap.hvdc.leyteMW;
+      document.getElementById('hvdc-leyte-mw').textContent = `${Math.abs(leyte)} MW`;
+      document.getElementById('hvdc-leyte-dir').textContent = `${leyte >= 0 ? 'Visayas → Luzon' : 'Luzon → Visayas'} · 440 MW cap`;
+      document.getElementById('hvdc-mvip-mw').textContent = `${snap.hvdc.mvipMW} MW`;
+      document.getElementById('hvdc-mvip-dir').textContent = `Mindanao → Visayas · 450 MW cap`;
+
+      // Sparkline
+      renderSparkline(mins);
+
+      // Keep open plant card fresh as time scrubs
+      if (state.selectedPlantId) {
+        const updated = snap.plants.find(x => x.id === state.selectedPlantId);
+        if (updated) renderPlantCard(updated);
+      }
+    }
+
+    /* =====================================================================
+       9. LIVE OPEN-METEO WEATHER FETCH (5 PH RENEWABLE HUBS)
+       ===================================================================== */
+    async function fetchLivePHWeather() {
+      const hubs = [
+        { name:'Ilocos',  lat:18.51, lng:120.64 },
+        { name:'Tarlac',  lat:15.32, lng:120.67 },
+        { name:'Negros',  lat:10.89, lng:123.28 },
+        { name:'Leyte',   lat:11.16, lng:124.64 },
+        { name:'Mindanao',lat:7.07,  lng:125.61 }
+      ];
+      const lats = hubs.map(h => h.lat).join(',');
+      const lngs = hubs.map(h => h.lng).join(',');
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=shortwave_radiation,wind_speed_100m,cloud_cover&timezone=Asia%2FManila`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const arr = Array.isArray(data) ? data : [data];
+
+        const radiations = arr.map(d => d.current?.shortwave_radiation ?? 0);
+        const windsKmh = arr.map(d => d.current?.wind_speed_100m ?? 18);
+        const avgRad = radiations.reduce((a, b) => a + b, 0) / radiations.length;
+        const avgWindMs = (windsKmh.reduce((a, b) => a + b, 0) / windsKmh.length) / 3.6;
+
+        // Normalize solar & wind factors cleanly against typical clear-sky / rated curves
+        state.weather.avgRadiation = Math.round(avgRad);
+        state.weather.avgWindMs = avgWindMs.toFixed(1);
+        state.weather.solarFactor = Math.max(0.25, Math.min(1.12, avgRad > 15 ? (avgRad / 580) * 1.15 : 0.85));
+        state.weather.windFactor = Math.max(0.30, Math.min(1.35, avgWindMs / 6.5));
+        state.weather.loaded = true;
+
+        document.getElementById('weather-status').textContent = 'Open-Meteo Live';
+        document.getElementById('weather-metrics').textContent = `${Math.round(avgRad)} W/m² · ${avgWindMs.toFixed(1)} m/s`;
+        updateUI();
+      } catch (_) {
+        document.getElementById('weather-status').textContent = 'Seasonal Baseline';
+        document.getElementById('weather-metrics').textContent = 'Offline fallback';
+      }
+    }
+
+    /* =====================================================================
+       10. 60 Hz GRID HEARTBEAT TICKER & EVENT LISTENERS
+       ===================================================================== */
+    let wavePhase = 0;
+    setInterval(() => {
+      // Gentle realistic 60.00 Hz micro-oscillation (±0.035 Hz)
+      const drift = (Math.random() - 0.5) * 0.022;
+      state.freq = 60.0 + (state.freq - 60.0) * 0.72 + drift;
+      document.getElementById('freq-readout').textContent = `${state.freq.toFixed(3)} Hz`;
+
+      wavePhase += 0.9;
+      const amp = 4.5 + Math.abs(state.freq - 60) * 40;
+      const y1 = (7 - amp * Math.sin(wavePhase)).toFixed(1);
+      const y2 = (7 + amp * Math.sin(wavePhase)).toFixed(1);
+      document.getElementById('freq-wave-path').setAttribute(
+        'd', `M0 7 Q4.5 ${y1} 9 7 T18 7 T27 7 T36 7`
+      );
+    }, 1100);
+
+    // Refresh live clock every 20 seconds
+    setInterval(() => {
+      if (state.isLive) updateUI();
+    }, 20000);
+
+    // Replay animation loop
+    let replayTimer = null;
+    function setPlaying(play) {
+      state.playing = play;
+      document.getElementById('icon-play').style.display = play ? 'none' : 'block';
+      document.getElementById('icon-pause').style.display = play ? 'block' : 'none';
+      if (replayTimer) clearInterval(replayTimer);
+      if (play) {
+        if (state.isLive) {
+          state.isLive = false;
+          state.replayMinutes = 360; // Start replay at 06:00 sunrise for immediate visual drama
+        }
+        replayTimer = setInterval(() => {
+          state.replayMinutes = (state.replayMinutes + 10) % 1440;
+          document.getElementById('time-scrubber').value = Math.floor(state.replayMinutes / 5);
+          updateUI();
+        }, 160);
+      }
+    }
+
+    // Event Wiring
+    document.getElementById('region-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.region-tab');
+      if (!btn) return;
+      state.region = btn.dataset.region;
+      document.querySelectorAll('.region-tab').forEach(b => b.classList.toggle('active', b === btn));
+      const v = REGION_VIEWS[state.region];
+      map.flyTo([v.lat, v.lng], v.zoom, { duration: 0.7 });
+      updateUI();
+    });
+
+    document.getElementById('fuel-list').addEventListener('click', (e) => {
+      const row = e.target.closest('.fuel-row');
+      if (!row) return;
+      const f = row.dataset.fuel;
+      state.fuelFilter = state.fuelFilter === f ? 'all' : f;
+      syncURL();
+      updateUI();
+    });
+
+    document.getElementById('reset-fuel-btn').addEventListener('click', () => {
+      state.fuelFilter = 'all';
+      syncURL();
+      updateUI();
+    });
+
+    document.getElementById('hvdc-leyte-card').addEventListener('click', () => {
+      map.flyTo([11.95, 124.55], 8, { duration: 0.7 });
+    });
+    document.getElementById('hvdc-mvip-card').addEventListener('click', () => {
+      map.flyTo([8.85, 123.60], 8, { duration: 0.7 });
+    });
+
+    document.getElementById('time-scrubber').addEventListener('input', (e) => {
+      setPlaying(false);
+      state.isLive = false;
+      state.replayMinutes = parseInt(e.target.value, 10) * 5;
+      updateUI();
+    });
+
+    document.getElementById('play-btn').addEventListener('click', () => setPlaying(!state.playing));
+
+    document.getElementById('live-reset-btn').addEventListener('click', () => {
+      setPlaying(false);
+      state.isLive = true;
+      updateUI();
+    });
+
+    function toggleTheme() {
+      state.dark = !state.dark;
+      document.documentElement.classList.toggle('theme-dark', state.dark);
+      document.getElementById('theme-icon-moon').style.display = state.dark ? 'none' : 'block';
+      document.getElementById('theme-icon-sun').style.display = state.dark ? 'block' : 'none';
+      map.removeLayer(tileLayer);
+      tileLayer = createBasemapGroup(state.dark ? 'dark' : 'light').addTo(map);
+      updateUI();
+    }
+    document.getElementById('theme-btn').addEventListener('click', toggleTheme);
+
+    // Layer pills
+    ['flow', 'plants', 'hvdc'].forEach(layer => {
+      const btn = document.getElementById(`toggle-${layer}`);
+      btn.addEventListener('click', () => {
+        state.layers[layer] = !state.layers[layer];
+        btn.classList.toggle('active', state.layers[layer]);
+      });
+    });
+
+    // Zoom & Reset
+    document.getElementById('zoom-in').addEventListener('click', () => map.zoomIn());
+    document.getElementById('zoom-out').addEventListener('click', () => map.zoomOut());
+    const resetView = () => {
+      state.region = 'all';
+      document.querySelectorAll('.region-tab').forEach(b => b.classList.toggle('active', b.dataset.region === 'all'));
+      map.flyTo([REGION_VIEWS.all.lat, REGION_VIEWS.all.lng], REGION_VIEWS.all.zoom, { duration: 0.7 });
+      updateUI();
+    };
+    document.getElementById('zoom-reset').addEventListener('click', resetView);
+    document.getElementById('brand-reset').addEventListener('click', resetView);
+
+    // Close Plant Card
+    document.getElementById('close-plant-card').addEventListener('click', () => {
+      state.selectedPlantId = null;
+      document.getElementById('plant-card').classList.remove('visible');
+    });
+
+    // Share Button
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+    document.getElementById('share-btn').addEventListener('click', async () => {
+      syncURL();
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        showToast('Shareable map link copied');
+      } catch (_) {
+        showToast('URL updated in address bar');
+      }
+    });
+
+    // About Modal
+    const aboutModal = document.getElementById('about-modal');
+    document.getElementById('about-btn').addEventListener('click', () => aboutModal.classList.add('open'));
+    document.getElementById('close-about-btn').addEventListener('click', () => aboutModal.classList.remove('open'));
+    aboutModal.addEventListener('click', (e) => {
+      if (e.target === aboutModal) aboutModal.classList.remove('open');
+    });
+
+    // Mobile Panel Drawer
+    document.getElementById('mobile-panel-btn').addEventListener('click', () => {
+      document.getElementById('grid-panel').classList.toggle('mobile-open');
+    });
+
+    // Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.code === 'Space') { e.preventDefault(); setPlaying(!state.playing); }
+      else if (e.key === 'l' || e.key === 'L') { toggleTheme(); }
+      else if (e.key === 'Escape') {
+        aboutModal.classList.remove('open');
+        state.selectedPlantId = null;
+        document.getElementById('plant-card').classList.remove('visible');
+      }
+    });
+
+    // Boot
+    updateUI();
+    fetchLivePHWeather();
+    requestAnimationFrame(renderCanvas);
+  })();
+  </script>
+</body>
+</html>
