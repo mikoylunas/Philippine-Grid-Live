@@ -1,6 +1,6 @@
 # Philippine Grid Live
 
-A lightweight, single-file interactive map of the **60 Hz** Philippine electricity grid across **Luzon**, **Visayas**, and **Mindanao**, inspired by [fiftyhertz.uk](https://fiftyhertz.uk/).
+A lightweight, single-file interactive map of the **60 Hz** Philippine electricity grid across **Luzon**, **Visayas**, and **Mindanao**, inspired by [fiftyhertz.uk]
 
 **Live Site (once GitHub Pages is enabled):** `https://mikoylunas.github.io/Philippine-Grid-Live/`
 
@@ -24,7 +24,5 @@ Because official real-time feeds from IEMOP (WESM) and NGCP are not exposed via 
 | **24h Dispatch & Flow** | Merit-order diurnal dispatch, animated DC-flow corridor particles, 60 Hz heartbeat | **Modeled** |
 
 ## Running Locally
-
-No build step or backend server is required. Download or clone the repository and open `index.html` directly in any modern browser.
 
 *Not affiliated with NGCP, IEMOP, or the Department of Energy (DOE).*
